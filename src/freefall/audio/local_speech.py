@@ -204,7 +204,8 @@ def voice_stays_local(config) -> bool:
     brain can say it in session.created before the speech clients load."""
     from ..config import split_spec
 
-    return split_spec(config.stt)[0] == LOCAL_VENDOR or is_local(config.stt)
+    # "apple": the Mac app transcribes with Apple's speech on the Mac (stt.AppleSTT).
+    return config.stt == "apple" or split_spec(config.stt)[0] == LOCAL_VENDOR or is_local(config.stt)
 
 
 def models_root() -> Path:

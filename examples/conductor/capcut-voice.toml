@@ -1,0 +1,9 @@
+# Edit a video in CapCut by voice: start this, then hold the Freefall app's push-to-talk key and say
+# "In CapCut, ..." (cut, trim, delete, add text). The CapCut window is driven in the background.
+#   freefall conduct run examples/conductor/capcut-voice.toml --yes-live --keep-open
+
+[[task]]
+id = "capcut"
+trusted = true
+surface = { kind = "app", app = "CapCut" }
+goal = "Look at the CapCut window and report what project is open and its total length, then finish with done. Change nothing."

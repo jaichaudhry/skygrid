@@ -132,6 +132,10 @@ case "connect":
     Connect.run(args)
 case "overlay-demo":
     OverlayDemo.run(args)
+case "conductor-overlay":
+    ConductorOverlay.run()
+case "conductor-window":
+    ConductorWindow.run()
 case "draw-shots":
     DrawShotsCommand.run(args)
 case "update":

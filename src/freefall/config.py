@@ -192,6 +192,7 @@ _CWD_CONFIG_REFUSED = frozenset(
         "risk_threshold",
         "risk_timeout_s",
         "risk_fast_path",
+        "risk_fast_click",
         "confirmations",
         # "floor" drops every ask but sends, deletes, purchases, payments
         # and credentials.
@@ -359,6 +360,12 @@ class Config:
     # skips the decider call; pixel lines never do (docs/safety.md layer 4).
     # False: every mutating command waits for the decider.
     risk_fast_path: bool = True
+    # Fast click tier (freefall-fast): `press #N` on a named button, link or
+    # tab whose names pass the fast path's word checks, outside a dialog,
+    # skips the decider wait; the decider still answers in the background
+    # and a disagreement is logged (`fast_click_disagree`). Pixel clicks never
+    # take it. Needs risk_fast_path. False: every press waits for the decider.
+    risk_fast_click: bool = False
     # Ask before irreversible, high-risk actions (send, delete, pay,
     # credentials). False: ask only before quit and close shortcuts; deny
     # rules still apply. Only the app

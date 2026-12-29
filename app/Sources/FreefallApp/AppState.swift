@@ -709,6 +709,13 @@ final class AppState: ObservableObject {
     /// What the connected brain says about its speech-to-text
     /// (`session.created.voice_local`); nil before it says so or for an older brain.
     @Published var brainReportsVoiceLocal: Bool?
+    /// The connected brain's speech-to-text spec (`session.created.stt`).
+    @Published var brainReportsSTT: String?
+    /// stt = "apple": push to talk is Apple's speech on this Mac, and Live is hands-free with
+    /// Claude (HandsFreeListener) rather than a live voice model.
+    var speechIsApple: Bool { brainReportsSTT == "apple" }
+    /// Live mode with Claude, while it is on.
+    var handsFree: HandsFreeListener?
     /// The planner, safety check and speech-to-text the connected brain
     /// reported (`session.created`; speech-to-text only when it leaves the
     /// Mac). A brain the app did not start can use other companies than the
@@ -1289,6 +1296,7 @@ final class AppState: ObservableObject {
             self.brainSession = created.session
             self.openFirstTaskBox()
             self.brainReportsVoiceLocal = created.voice_local
+            self.brainReportsSTT = created.stt
             self.brainReportsDecider = created.decider
             // An older brain reports its planner and checker but not `stt`:
             // its speech-to-text is named as unknown unless the voice stays here.
@@ -1330,7 +1338,7 @@ final class AppState: ObservableObject {
             if self.live && !self.voiceKeptLocal && !self.voiceStaysLocal {
                 self.liveRan = false
                 s.startLive(provider: LiveProviders.forApp(self.liveProvider))
-            } else if self.live {
+            } else if self.live && self.handsFree == nil {
                 self.endLive(notify: false)
             }
         }
@@ -1753,6 +1761,11 @@ final class AppState: ObservableObject {
             self.audioWatchLock.unlock()
             guard current == gen else { return }
             if requiresLive && !self.live { return }
+            if let hf = self.handsFree {  // live mode with Claude: recognized here, never streamed
+                hf.append(c)
+                self.noteAudio(gen, at: self.audioClock())
+                return
+            }
             self.audioSeq &+= 1
             (requiresLive ? self.session : talkSession)?.sendAudio(c, seq: self.audioSeq)
             self.noteAudio(gen, at: self.audioClock())
@@ -1848,6 +1861,12 @@ final class AppState: ObservableObject {
         if !on { wantsLive = false; endLive(notify: true); return }
         // Live streams the mic to its model: refused while the voice stays on
         // this Mac (the brain refuses it too), before asking for any consent.
+        // With Apple's speech on this Mac, Live is hands-free with Claude instead: the mic is
+        // recognized here and only the text of each sentence goes on (HandsFreeListener).
+        if speechIsApple {
+            startHandsFree()
+            return
+        }
         if voiceKeptLocal || voiceStaysLocal {
             wantsLive = false
             notify(.liveRefused(model: LocalSpeechModel.named(speechModel), whisperServer: voiceLocal), state: .error)
@@ -1876,8 +1895,51 @@ final class AppState: ObservableObject {
         overlay.model.set(state: .listening)
     }
 
+    /// Live mode with Claude (hands-free): Apple's speech on this Mac, sentence by sentence.
+    func startHandsFree() {
+        if listening { stopListening() }
+        Task { @MainActor in
+            guard await AppleOnDeviceSpeech().authorize() else {
+                self.overlay.model.showError("Allow Speech Recognition for Freefall")
+                return
+            }
+            let hf = HandsFreeListener(locale: SpeechFallback.locale(voiceLanguage: self.voiceLanguage))
+            hf.onSentence = { [weak self] text in self?.session?.sendHeard(text) }
+            hf.onPartial = { [weak self] text in self?.overlay.model.transcript(text) }
+            guard hf.start() else {
+                self.overlay.model.showError("This Mac cannot recognize that language on device")
+                return
+            }
+            self.handsFree = hf
+            self.mic.deviceID = self.chosenMicrophone
+            self.beginAudioCapture(requiresLive: true)
+            do { try self.mic.start() } catch {
+                hf.stop()
+                self.handsFree = nil
+                self.endAudioCapture()
+                self.overlay.model.showError("Microphone unavailable")
+                return
+            }
+            self.live = true
+            self.liveDetail = "Listening (Claude)"
+            if self.session == nil || self.status != .connected, self.status != .connecting { self.connect() }
+            self.overlay.model.set(state: .listening)
+        }
+    }
+
     func endLive(notify: Bool) {
         guard live else { return }
+        if let hf = handsFree {
+            hf.stop()
+            handsFree = nil
+            live = false
+            liveDetail = nil
+            mic.stop()
+            endAudioCapture()
+            overlay.model.setMicLevel(0)
+            overlay.model.set(state: .idle)
+            return
+        }
         live = false
         liveDetail = nil
         mic.stop()

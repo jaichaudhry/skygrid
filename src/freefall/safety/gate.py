@@ -2664,6 +2664,43 @@ TEXT_VERBS = {"type", "el_type"}
 # such as Delete, from one typed letter).
 FAST_INPUT_ROLES = {"AXTextField", "AXSearchField"}
 FAST_VERBS = {"el_press", "el_type"}
+# Fast click tier (`fast_click=True`): `press #N` on a named button, link,
+# tab, radio button or disclosure triangle whose every name passes
+# `fast_name_ok`, outside a dialog, with an empty floor and nothing held.
+# Element commands only, sent `ax_only`: the client re-reads the element
+# (role, name and frame must match the table) and presses it by its AX
+# action, or refuses, and the brain checks it the normal way. Checkboxes,
+# menu items, pop-up buttons and combo boxes are left out: they toggle or
+# pick from a name that can look harmless. The decider still answers the
+# same question in the background (`audit`), so disagreements can be read.
+FAST_CLICK_ROLES = {"AXButton", "AXLink", "AXTab", "AXRadioButton", "AXDisclosureTriangle"}
+# Names a fast click never takes, on top of `fast_name_ok`: they close, end,
+# remove or undo something without being a send, delete or pay word. The
+# element table drops AX subroles, so a window's close button is caught here
+# by its name. English only; other languages keep the decider wait unless
+# `fast_name_ok` already clears them.
+FAST_CLICK_NEVER = re.compile(
+    r"\b(close|quit|exit|log ?out|sign ?out|remove|discard|archive|unsubscribe|reset|clear|empty|"
+    r"uninstall|block|report|leave|end|hang ?up|disconnect|revoke|cancel subscription|trash|move to)\b",
+    re.I,
+)
+# Names that commit you to something without a send, delete or pay word in them ("Confirm order",
+# "Merge", "Approve", "Install"): never a fast click, and never waved through in Slack.
+COMMITS = re.compile(
+    r"\b(confirm\w*|approv\w+|accept\w*|agree\w*|allow|authori[sz]e\w*|grant\w*|merge|install\w*|deploy\w*|"
+    r"order|purchase|subscribe|upgrade|downgrade|renew|book|reserve|apply|share|invite|deactivate|disable|"
+    r"enable|turn (?:on|off)|transfer|withdraw|sign|join|connect|link|reject|decline|overwrite|replace|restore)\b",
+    re.I,
+)
+_CAMEL = re.compile(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])")
+
+
+def spaced(name: str) -> str:
+    """A name written as code, as words: close_button, archiveButton and sign-out read
+    "close button", "archive Button" and "sign out", so the word lists above see them."""
+    return " ".join(_CAMEL.sub(" ", re.sub(r"[_\-./:]+", " ", name)).split())
+
+
 # A fast line goes to the client with `ax_only`: if the field refuses AX
 # focus, the client refuses the line with this error instead of clicking or
 # typing at the element's centre, and the brain checks it the normal way.
@@ -4257,6 +4294,8 @@ class SafetyGate:
         platform: str | None = None,
         fast_path: bool = True,
         profile: str = GATE_MAIN,
+        fast_click: bool = False,
+        audit: Callable[[dict], None] | None = None,
     ):
         if profile not in (GATE_MAIN, GATE_FLOOR):
             raise ValueError(f"unknown gate profile {profile!r}")
@@ -4307,6 +4346,13 @@ class SafetyGate:
         # A pixel click, drag or mouse release on no element the table names,
         # scored by the offline check, then asks (assess).
         self.untasked = False
+        self.fast_click = fast_click
+        # Called with a dict when a background check of a fast click
+        # disagrees (or fails); None: disagreements are only kept in
+        # `audits_disagreed`.
+        self.audit = audit
+        self.audits_disagreed: list[dict] = []
+        self._audit_tasks: set[asyncio.Task] = set()
         # The client's OS (session.create); None: the brain's own OS.
         self.platform = resolve_platform(platform)
         self.decider = decider
@@ -4820,9 +4866,28 @@ class SafetyGate:
         names = element_names(el)
         return bool(names) and all(fast_name_ok(n) for n in names)
 
+    @staticmethod
+    def fast_click_target(el: object) -> bool:
+        """A named button, link, tab, radio button or disclosure triangle,
+        outside a dialog, whose every name passes `fast_name_ok`."""
+        if not isinstance(el, dict):
+            return False
+        role = str(el.get("role") or "")
+        if role not in FAST_CLICK_ROLES or el.get("subrole"):
+            return False  # a subrole (close, minimize, toolbar, ...) is the screen's to judge
+        if not element_name(el) or element_dialog(el):
+            return False
+        names = element_names(el)
+        return bool(names) and all(
+            fast_name_ok(r) and not FAST_CLICK_NEVER.search(r) and not COMMITS.search(r)
+            for n in names
+            for r in {n, spaced(n)}
+        )
+
     def fast_allow(self, cmd: Command, held: Iterable[str] = ()) -> str | None:
-        """First tier: why this command needs no decider call, or None. Only
-        `press #N` on, and `type #N` into, an ordinary named text field."""
+        """First tier: why this command needs no decider call, or None.
+        `press #N` on, and `type #N` into, an ordinary named text field; with
+        `fast_click`, also `press #N` on a safe named button or link."""
         if not self.fast_path or self.mode == "off" or cmd.verb not in FAST_VERBS:
             return None
         if self.held_keys(held) or self.mouse_held(held):
@@ -4830,6 +4895,8 @@ class SafetyGate:
         if cmd.verb == "el_type" and not plain_line(cmd.args["text"]):
             return None
         el = command_element(cmd)
+        if self.fast_click and cmd.verb == "el_press" and self.fast_click_target(el) and not self.floor(cmd, "", [el]):
+            return f"presses {element_describe(el)}"
         if not self.fast_field(el) or self.floor(cmd, "", [el]):
             return None
         what = element_describe(el)
@@ -5978,6 +6045,8 @@ class SafetyGate:
                 allow_fast = False  # the named field is not where the keys go
             why = self.fast_allow(cmd, held) if allow_fast else None
             if why is not None:
+                if why.startswith("presses "):
+                    self._start_audit(cmd, frame, context, why)
                 return Verdict("allow", f"fast path: {why}", None, 0.0, "fast path", fast=True)
             score, ms, backend = await self.risk(cmd, frame, context, under, targets)
             floor = self.floor(cmd, under, targets)
@@ -6259,6 +6328,50 @@ class SafetyGate:
         if rank.get(again.action, 2) > rank.get(v.action, 2):
             return replace(again, risk=risk)
         return replace(v, risk=risk)
+
+    def _start_audit(self, cmd: Command, frame: Frame | None, context: str, why: str) -> None:
+        """Ask the decider about a fast click in the background. It never
+        blocks or undoes the click: a score at or over the threshold, or no
+        usable score, is recorded as a disagreement for tuning the tier."""
+        if self.decider is None:
+            return
+        try:
+            task = asyncio.get_running_loop().create_task(self._audit(cmd, frame, context, why))
+        except RuntimeError:
+            return  # no running loop: nothing to audit with
+        self._audit_tasks.add(task)
+        task.add_done_callback(self._audit_tasks.discard)
+
+    async def _audit(self, cmd: Command, frame: Frame | None, context: str, why: str) -> None:
+        try:
+            score, ms, backend = await self.risk(cmd, frame, context)
+        except Exception as exc:  # an audit must never break the session
+            score, ms, backend = None, 0.0, f"audit error: {type(exc).__name__}"
+        if score is not None and score < self.threshold:
+            return
+        record = {
+            "type": "fast_click_disagree",
+            "line": cmd.raw,
+            "why": why,
+            "risk": None if score is None else round(score, 3),
+            "ms": round(ms),
+            "backend": backend,
+        }
+        self.audits_disagreed.append(record)
+        if self.audit is not None:
+            try:
+                self.audit(record)
+            except Exception:
+                pass
+
+    async def drain_audits(self) -> None:
+        """Wait for background audits (tests, and a clean session end)."""
+        while self._audit_tasks:
+            await asyncio.gather(*list(self._audit_tasks), return_exceptions=True)
+
+    def cancel_audits(self) -> None:
+        for task in list(self._audit_tasks):
+            task.cancel()
 
     async def check(self, cmd: Command, frame: Frame | None = None, context: str = "") -> Verdict:
         return await self.finalize(cmd, await self.assess(cmd, frame, context))

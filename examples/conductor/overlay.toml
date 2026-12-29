@@ -1,0 +1,22 @@
+# Overlay demo: status strips on every window, a task that marks its answer on screen, and a
+# task that shows a progress bar. Needs the Mac app's client built once:
+#   (cd app && swift build --product freefall-client)
+#   freefall conduct run examples/conductor/overlay.toml --strips
+
+[[task]]
+id = "answer"
+trusted = true
+surface = "https://duckduckgo.com"
+goal = "Search for 'capital of Mongolia'. When the answer shows, draw a box around it with the label \"answer\" (box X Y W H \"answer\" keep), then finish with done and a one-line answer."
+
+[[task]]
+id = "reading"
+trusted = true
+surface = "https://en.wikipedia.org/wiki/Bird"
+goal = "Read down this article in 5 scrolls. After each scroll write note \"progress N% Reading\" with N = 20, 40, 60, 80, 100. Then finish with done and one sentence on what birds are."
+
+[[task]]
+id = "search"
+trusted = true
+surface = "https://duckduckgo.com"
+goal = "Search for 'height of Mount Rainier' and finish with done and a one-line answer."

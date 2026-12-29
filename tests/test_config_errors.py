@@ -117,6 +117,7 @@ BOOL_ENVS = [
     ("FREEFALL_DRY_RUN", "dry_run", True),
     ("FREEFALL_NAMED_PRESS", "named_press", True),
     ("FREEFALL_RISK_FAST_PATH", "risk_fast_path", True),
+    ("FREEFALL_RISK_FAST_CLICK", "risk_fast_click", False),
     ("FREEFALL_CONFIRMATIONS", "confirmations", True),
     ("FREEFALL_DRIVE_ALLOWED", "drive_allowed", False),
     ("FREEFALL_DEXTER_ALLOW_CLEARTEXT", "dexter_allow_cleartext", False),

@@ -67,7 +67,7 @@ def is_local(kind: str, spec: str, cfg: Config) -> bool:
 
 # Speech-to-text that sends no audio anywhere: the scripted fake, and "off"
 # (push to talk refused, audio/stt.py SpeechOff).
-OFFLINE_STT = frozenset({"fake", "off"})
+OFFLINE_STT = frozenset({"fake", "off", "apple"})  # apple: the Mac app transcribes on the Mac
 
 
 def stt_is_local(spec: str, cfg: Config) -> bool:

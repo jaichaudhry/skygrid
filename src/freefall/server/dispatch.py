@@ -178,6 +178,8 @@ class WireGate(SafetyGate):
             platform=getattr(session, "platform", None),
             fast_path=cfg.risk_fast_path,
             profile=getattr(cfg, "gate_profile", "main"),
+            fast_click=getattr(cfg, "risk_fast_click", False),
+            audit=self._audit_event,
         )
 
         self.held = session.held
@@ -208,6 +210,11 @@ class WireGate(SafetyGate):
         """The session's target app: element tables come from it only."""
         target = getattr(self.s, "target_app", None)
         return target if isinstance(target, str) else None
+
+    def _audit_event(self, record: dict) -> None:
+        tele = getattr(self.s, "telemetry", None)
+        if tele is not None:
+            tele.event(record["type"], **{k: v for k, v in record.items() if k != "type"})
 
     def reported_held(self) -> set[str]:
         """Keys the client says are down (client.state `held`), named as the

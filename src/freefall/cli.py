@@ -126,6 +126,7 @@ def _key_vendor(spec: str) -> str | None:
         "none",
         "fake",
         "off",  # push to talk turned off (audio/stt.py OffSTT)
+        "apple",  # the Mac app transcribes with Apple speech (audio/stt.py AppleSTT)
         "nemotron",
         "ollama",
         "lmstudio",
@@ -1188,6 +1189,8 @@ async def _run_async(args, cfg: Config) -> int:
             confirmations=cfg.confirmations and not getattr(args, "no_confirm", False),
             fast_path=cfg.risk_fast_path,
             profile=cfg.gate_profile,
+            fast_click=cfg.risk_fast_click,
+            audit=lambda r: tele.event(r["type"], **{k: v for k, v in r.items() if k != "type"}),
         )
 
     tasks = TaskStore(Path(cfg.data_dir) / "tasks.sqlite", session=tele.session_id)
@@ -1951,6 +1954,9 @@ def build_parser() -> argparse.ArgumentParser:
     mcp = sub.add_parser("mcp", help="expose local brain tools over stdio or HTTP")
     mcp.add_argument("--http", metavar="127.0.0.1:8766")
     mcp.set_defaults(func=cmd_mcp)
+    from .conductor.cli import add_parser as add_conduct_parser
+
+    add_conduct_parser(sub)
     from .update import add_parser as add_update_parser
 
     add_update_parser(sub)  # freefall update check|download (design: src/freefall/update.py)

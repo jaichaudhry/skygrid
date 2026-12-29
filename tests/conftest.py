@@ -149,6 +149,15 @@ WARMED: list[str] = []
 
 
 @pytest.fixture(autouse=True)
+def _no_real_conductor(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
+    """With a Conductor running, push to talk and typing go to it (conductor/handoff.py):
+    tests never reach a real one."""
+    from freefall.conductor import handoff
+
+    monkeypatch.setattr(handoff, "STATE_FILE", tmp_path_factory.mktemp("conductor") / "conductor.json")
+
+
+@pytest.fixture(autouse=True)
 def _acting_lock_per_test(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch):
     """A live brain takes the acting lock (safety/acting.py): each test gets
     its own, never the one in the real home folder."""
@@ -238,3 +247,11 @@ def _tests_do_not_depend_on_the_host(request: pytest.FixtureRequest, monkeypatch
     yield
     if problems:
         pytest.fail("this test depends on the OS it runs on:\n  " + "\n  ".join(sorted(set(problems))))
+
+
+@pytest.fixture(autouse=True)
+def _conductor_logs_in_tmp(tmp_path, monkeypatch):
+    """Task logs go to a temporary folder in tests, never ~/.freefall."""
+    from freefall.conductor import task as conductor_task
+
+    monkeypatch.setattr(conductor_task, "LOG_DIR", tmp_path / "conductor-logs")

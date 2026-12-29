@@ -904,6 +904,12 @@ public final class ClientSession {
         send(EventType.inputTextAppend, InputTextAppend(text: text, replay: replay ? true : nil))
     }
 
+    /// Live mode with Claude: one sentence the always-open mic heard, as text.
+    public func sendHeard(_ text: String) {
+        resumeInput()
+        send(EventType.inputTextAppend, InputTextAppend(text: text, live: true))
+    }
+
     public func sendAudio(_ chunk: Data, seq: UInt32) {
         guard mayTalk else { return }
         talk.keep(chunk)

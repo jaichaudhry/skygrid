@@ -224,6 +224,22 @@ SCENARIOS = {
             f'click {(BUTTON[0] + BUTTON[2]) // 2} {(BUTTON[1] + BUTTON[3]) // 2}\n---\ndone "clicked Search"\n',
             "click",
         ),
+        # "click" above can run as a named press with no model
+        # (instant.named_control). These two keep the model in the loop:
+        # `press` is the same button by element id (the fast click tier),
+        # `click-pixel` is today's pixel click (always the decider's wait).
+        Scenario(
+            "press",
+            "Press the button that starts the search.",
+            'press #2\n---\ndone "clicked Search"\n',
+            "click",
+        ),
+        Scenario(
+            "click-pixel",
+            "Click on the button that runs the search.",
+            f'click {(BUTTON[0] + BUTTON[2]) // 2} {(BUTTON[1] + BUTTON[3]) // 2}\n---\ndone "clicked Search"\n',
+            "click",
+        ),
     )
 }
 
@@ -1013,6 +1029,8 @@ async def _run_all(args) -> dict:
         "stt": "fake:",
         "data_dir": str(scratch / "data"),
     }
+    if getattr(args, "no_fast_click", False):
+        overrides["risk_fast_click"] = False  # freefall-fast control: every press waits for the decider
     codex_settings = None
     if args.planner == "codex-stub":
         exe, codex_settings = make_codex_stub(scratch / "codex-stub")
@@ -1462,6 +1480,7 @@ def main() -> int:
         help="fake: fake:scripted with --ttft-ms; codex-stub: the chatgpt: provider on tests/codex_stub.py, "
         "a fresh app-server every run that takes --codex-start-ms to start",
     )
+    ap.add_argument("--no-fast-click", action="store_true", help="turn the fast click tier off (risk_fast_click)")
     ap.add_argument("--codex-start-ms", type=float, default=1500, help="injected app-server start-up (codex-stub)")
     ap.add_argument(
         "--replay",

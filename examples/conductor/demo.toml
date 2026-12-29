@@ -1,0 +1,435 @@
+# The full demo, for real: Google Flow makes a 3-part story (this spends Flow credits). Run:
+#   freefall conduct run examples/conductor/demo.toml --yes-live --side-by-side
+#
+# Written so that several windows work at any moment, not one after another: each has a chain of
+# steps, and the chains hand work to each other as it comes, not all at the end.
+#
+#  ChatGPT app   six questions in one conversation: a parents' manual, ages 1 to 5
+#  Notes         writes the manual, a section as each answer comes
+#  Claude app    the video's script; then its description, a play plan, a supplies list
+#  Google Flow   one continuous story in 3 beats, downloading each when it is made
+#  CapCut        starts on beat 1 while Flow makes beat 2: clip, title, captions, music, export
+#  Web search    five searches, one article read for each; Notes and Claude take each on
+#  Books         reads a page of free children's books, picks five for story time
+#  Reminders     the story-time books, then the play plan from Claude
+
+# With --start-on-voice the windows open and wait. Say this in live mode (pauses are fine), or while
+# holding Freefall's push-to-talk key:
+start_on = "Research what kids one to five should learn, and save it in Notes. Make a short video about toddler play. And put a week of activities and story books in my Reminders."
+
+[[task]]
+id = "research"
+surface = { kind = "app", app = "ChatGPT" }
+trusted = true
+wait = "settle"
+output = "page-text"
+
+max_turns = 10
+goal = "Click 'New chat' at the top left of the sidebar (a plain chat, not a project, tab or search), then in the message box, ask: 'I am writing a short parents manual of the best things kids aged 1 to 5 can learn. First, fine motor skills: for each age 1, 2, 3, 4 and 5, give the 3 most important skills, one short line each, as AGE 1: ..., AGE 2: ... and so on.' and send it."
+
+[[task]]
+id = "research-math"
+in = "research"
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, ask: 'Now the same for early math (counting, shapes, patterns): for each age 1 to 5, 3 short lines, as AGE 1: ... and so on.' and send it."
+
+[[task]]
+id = "research-reading"
+in = "research"
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, ask: 'Now the same for early reading and language: for each age 1 to 5, 3 short lines, as AGE 1: ... and so on.' and send it."
+
+[[task]]
+id = "research-social"
+in = "research"
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, ask: 'Now the same for social skills and feelings: for each age 1 to 5, 3 short lines, as AGE 1: ... and so on.' and send it."
+
+[[task]]
+id = "research-music"
+in = "research"
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, ask: 'Now the same for music, singing and rhythm: for each age 1 to 5, 3 short lines, as AGE 1: ... and so on.' and send it."
+
+[[task]]
+id = "research-outdoor"
+in = "research"
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, ask: 'Now the same for outdoor play and movement: for each age 1 to 5, 3 short lines, as AGE 1: ... and so on.' and send it."
+
+[[task]]
+id = "notes"
+surface = { kind = "app", app = "Notes" }
+after = ["research"]
+trusted = true
+max_turns = 10
+goal = "In Notes, make a new note (cmd+n) and type the start of a short parents manual into it: first line 'Little learners: ages 1 to 5', an empty line, the line 'FINE MOTOR SKILLS', then one short line per age (at most 9 words, never more), 'Age 1: ...' to 'Age 5: ...', from these points: {research.output}"
+
+[[task]]
+id = "notes-math"
+in = "notes"
+alone = true
+after = ["research-math"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'EARLY MATH', then one short line per age (at most 9 words, never more), 'Age 1: ...' to 'Age 5: ...', from these points: {research-math.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "notes-reading"
+in = "notes"
+alone = true
+after = ["research-reading"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'READING AND LANGUAGE', then one short line per age (at most 9 words, never more), 'Age 1: ...' to 'Age 5: ...', from these points: {research-reading.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "notes-social"
+in = "notes"
+alone = true
+after = ["research-social"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'SOCIAL SKILLS', then one short line per age (at most 9 words, never more), 'Age 1: ...' to 'Age 5: ...', from these points: {research-social.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "notes-music"
+in = "notes"
+alone = true
+after = ["research-music"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'MUSIC', then one short line per age (at most 9 words, never more), 'Age 1: ...' to 'Age 5: ...', from these points: {research-music.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "notes-outdoor"
+in = "notes"
+alone = true
+after = ["research-outdoor"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'OUTDOOR PLAY', then one short line per age (at most 9 words, never more), 'Age 1: ...' to 'Age 5: ...', from these points: {research-outdoor.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "concept"
+surface = { kind = "app", app = "Claude" }
+trusted = true
+wait = "settle"
+output = "page-text"
+
+max_turns = 10
+goal = "Start a new chat (cmd+n), then in the message box, ask: 'Write a 24-second story video for parents called Little Hands, Big Learning, about fine motor play for toddlers. It is ONE continuous scene: one small clay hedgehog in one cozy sunlit playroom, in 3 beats of about 8 seconds, each beat carrying on from the moment the last one ended (the same character, room, light and camera style throughout). The video tool refuses any child or person on screen, so show none. For each beat, two lines. One starts BEAT 1: (BEAT 2:, and so on) and is a vivid prompt for an AI video generator: what the hedgehog does next, the setting, light, camera; beats 2 and 3 start with Continuing,. The other starts CAPTION 1: (and so on) and is an on-screen caption of at most 5 words about that beat, never the title. No other text.' and send it."
+
+[[task]]
+id = "describe"
+in = "concept"
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, type this message and send it: 'Now write the YouTube description for this video: 3 short sentences for parents, then 5 hashtags. No other text.'"
+
+[[task]]
+id = "plan"
+in = "concept"
+alone = true
+after = ["research", "research-math"]
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, type this message and send it: 'Now a one-week play plan for a 3 year old, one activity a day, built on the points below. Exactly 5 lines, Monday to Friday, each starting with the day and a colon, at most 10 words a line. No other text. Points:' followed, in the same message, by these points in short: {research.output} {research-math.output}"
+
+[[task]]
+id = "supplies"
+in = "concept"
+alone = true
+after = ["web-math", "web"]
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, type this message and send it: 'Now a list of 6 cheap household supplies parents need for these ideas, one per line starting with a dash, at most 6 words a line. No other text. Ideas:' followed, in the same message, by these ideas in short: {web.output} {web-math.output}"
+
+[[task]]
+id = "flow"
+surface = { kind = "chrome", url = "https://flow.google.com", downloads = "~/Movies/ConductorDemo/flow", min_size = [560, 430] }
+after = ["concept"]
+trusted = true
+max_turns = 100
+max_seconds = 1200
+goal = "In Google Flow, start a story video that will have 3 beats of about 8 seconds and play as one continuous scene. Now make ONLY BEAT 1 of this script, from the home page's prompt box ('What do you want to create?', set to Video): generate it once, never twice, and never use anything that costs extra credits (no 4K). Then download that one video as MP4 at 720p (Original size). Stay in the project. Finish when beat 1 is downloaded. The script: {concept.output}"
+
+[[task]]
+id = "flow-2"
+in = "flow"
+after = ["concept"]
+max_turns = 100
+max_seconds = 1200
+goal = "The open Google Flow project holds the story so far; beat 1 is its newest video. Now make ONLY BEAT 2 of the script, so that it picks up exactly where beat 1's video ends (the same clay hedgehog, the same room and light) and the two play as one scene: work out with Flow how to continue a video from where it ends. Generate it once, never twice, and never use anything that costs extra credits (no 4K). Then download ONLY this new video as MP4 at 720p (Original size). Finish when it is downloaded, with one line on exactly how you continued the video. The script: {concept.output}"
+
+[[task]]
+id = "flow-3"
+in = "flow"
+after = ["concept"]
+max_turns = 100
+max_seconds = 1200
+goal = "The open Google Flow project holds the story so far; beat 2 is its newest video. Now make ONLY BEAT 3 of the script, so that it picks up exactly where beat 2's video ends (the same clay hedgehog, the same room and light) and the two play as one scene: work out with Flow how to continue a video from where it ends. Generate it once, never twice, and never use anything that costs extra credits (no 4K). Then download ONLY this new video as MP4 at 720p (Original size). Finish when it is downloaded, with one line on exactly how you continued the video. How the last beat was continued: {flow-2.output} The script: {concept.output}"
+
+# CapCut: one window, steps in a row, each its own task (its own turns, its own done check).
+[[task]]
+id = "capcut"
+surface = { kind = "app", app = "CapCut" }
+trusted = true
+max_turns = 24
+goal = "In CapCut, start ONE new empty project (cmd+n and confirm, or the home screen's new project button; a project already open is an older one: never use it) and stay in it: never make another. The video clips come later; do not import any. Add the title 'Little Hands, Big Learning' at 00:00:00, about 3 seconds long (Text tab: drag the Default text tile onto the timeline at the playhead, above the video track, since a click on the tile adds nothing; then type the words in its text box in the panel on the right; no Pro or diamond-badge styles; set Font size to 7, so the whole line fits inside the picture). Leave the timeline's zoom alone. Finish when the title is on the timeline from 00:00:00."
+
+[[task]]
+id = "capcut-1"
+in = "capcut"
+after = ["flow", "concept"]
+max_turns = 24
+goal = "In this CapCut project, which has only a title so far, add the story's first clip. Import this one video file with the Import button in the Media tab (in the dialog: press cmd+shift+g, type the file's full path, press return, then return again to Open it): {flow.files}. Drag it from its thumbnail in the Media panel to the main video track, at the track's start (00:00:00). Then put the playhead at 00:00:03, where the title ends, and add the script's CAPTION 1: words there (Text tab: drag the Default text tile onto the timeline at the playhead, above the video track, since a click on the tile adds nothing; then type the words in its text box in the panel on the right; no Pro or diamond-badge styles; set Font size to 7, so the whole line fits inside the picture). Leave the title as it is. Finish when the clip starts at 00:00:00 and the caption comes right after the title. The script: {concept.output}"
+
+[[task]]
+id = "capcut-music"
+in = "capcut"
+max_turns = 16
+goal = "In this CapCut project, add background music: put the playhead at 00:00:00 first (click the start of the time ruler), then in the Audio tab pick a calm, cheerful instrumental track that suits a video about small children playing (nothing for a holiday or season) with no Pro or diamond badge, and add it to the timeline. Any track that fits will do: take the first. It is longer than the video for now: leave it so. Do not move or change the video clip or the texts. Finish when the music is on the timeline from 00:00:00."
+
+[[task]]
+id = "capcut-2"
+in = "capcut"
+after = ["flow-2", "concept"]
+max_turns = 30
+goal = "In this CapCut project, add the story's next clip. Import this one video file with the Import button in the Media tab (in the dialog: press cmd+shift+g, type the file's full path, press return, then return again to Open it): {flow-2.files}. Drag it from its thumbnail in the Media panel to the main video track, dropped just right of the end of the last clip there, with no gap. If the end of the last clip, or the space after it, is not in view, first press the zoom-out button (the minus magnifier above the timeline, on its right) once or twice; when its slider is at the left end it goes no further. Then put the playhead at the start of that new clip and add the script's CAPTION 2: words there (Text tab: drag the Default text tile onto the timeline at the playhead, above the video track, since a click on the tile adds nothing; then type the words in its text box in the panel on the right; no Pro or diamond-badge styles; set Font size to 7, so the whole line fits inside the picture). Never cut, move or delete what is already on the timeline. Finish when the new clip is last on the main track and its caption starts with it. The script: {concept.output}"
+
+[[task]]
+id = "capcut-3"
+in = "capcut"
+after = ["flow-3", "concept"]
+max_turns = 30
+goal = "In this CapCut project, add the story's next clip. Import this one video file with the Import button in the Media tab (in the dialog: press cmd+shift+g, type the file's full path, press return, then return again to Open it): {flow-3.files}. Drag it from its thumbnail in the Media panel to the main video track, dropped just right of the end of the last clip there, with no gap. If the end of the last clip, or the space after it, is not in view, first press the zoom-out button (the minus magnifier above the timeline, on its right) once or twice; when its slider is at the left end it goes no further. Then put the playhead at the start of that new clip and add the script's CAPTION 3: words there (Text tab: drag the Default text tile onto the timeline at the playhead, above the video track, since a click on the tile adds nothing; then type the words in its text box in the panel on the right; no Pro or diamond-badge styles; set Font size to 7, so the whole line fits inside the picture). Never cut, move or delete what is already on the timeline. Finish when the new clip is last on the main track and its caption starts with it. The script: {concept.output}"
+
+[[task]]
+id = "capcut-trim"
+in = "capcut"
+max_turns = 14
+goal = "In this CapCut project, make the music end with the video: put the playhead at the end of the last video clip, select the music, split it there and delete the part after it. Leave the video clips and the text as they are. Finish when the music ends where the last clip ends."
+
+[[task]]
+id = "capcut-export"
+in = "capcut"
+files = "~/Movies/ConductorDemo"
+max_turns = 20
+goal = "In this CapCut project, export the whole video (up to 24 seconds long, all three beats): click Export (top right), set the name to exactly Little Hands Big Learning (click in the name box, cmd+a, then type), keep 1080p or lower and MP4, and if there is an Export to folder you can set, choose ~/Movies/ConductorDemo. Never pay, upgrade or pick anything marked Pro, and never click Share, sign in or post it anywhere: after the export, close that window with Cancel. Click the Export button at the bottom of that window; it has started only when the settings give way to a progress view (still the same settings after 3 seconds: click it again). Wait until it finishes, then close the export window. The file shows in that folder when it is done; once it is there, do not export again. Finish with the exported file's folder and name."
+
+[[task]]
+id = "web"
+surface = "https://www.zerotothree.org/resource/play-activities-for-12-to-24-months/"
+trusted = true
+max_turns = 14
+goal = "Open \"https://www.zerotothree.org/resource/play-activities-for-12-to-24-months/\" and read that article: scroll down two or three times, slowly. Stay on that page: press no links. Then finish with its 3 most useful ideas for fine motor play (hands and fingers) for home as three lines starting '- ', at most 10 words each, and a line 'Source: ' with the site's name."
+
+[[task]]
+id = "web-math"
+in = "web"
+alone = true
+max_turns = 14
+goal = "Open \"https://www.zerotothree.org/resource/help-your-child-develop-early-math-skills/\" and read that article: scroll down two or three times, slowly. Stay on that page: press no links. Then finish with its 3 most useful counting and math ideas for home as three lines starting '- ', at most 10 words each, and a line 'Source: ' with the site's name."
+
+[[task]]
+id = "web-reading"
+in = "web"
+alone = true
+max_turns = 14
+goal = "Open \"https://www.zerotothree.org/resource/read-early-and-often/\" and read that article: scroll down two or three times, slowly. Stay on that page: press no links. Then finish with its 3 most useful reading-aloud ideas for home as three lines starting '- ', at most 10 words each, and a line 'Source: ' with the site's name."
+
+[[task]]
+id = "web-music"
+after = ["flow-3"]
+in = "web"
+alone = true
+max_turns = 14
+goal = "Open \"https://www.zerotothree.org/resource/distillation/beyond-twinkle-twinkle-using-music-with-infants-and-toddlers/\" and read that article: scroll down two or three times, slowly. Stay on that page: press no links. Then finish with its 3 most useful music ideas for home as three lines starting '- ', at most 10 words each, and a line 'Source: ' with the site's name."
+
+[[task]]
+id = "web-outdoor"
+after = ["capcut-3"]
+in = "web"
+alone = true
+max_turns = 14
+goal = "Open \"https://www.cdc.gov/child-development/positive-parenting-tips/preschooler-3-5-years.html\" and read that article: scroll down two or three times, slowly. Stay on that page: press no links. Then finish with its 3 most useful ideas for outdoor and active play for home as three lines starting '- ', at most 10 words each, and a line 'Source: ' with the site's name."
+
+[[task]]
+id = "notes-web-motor"
+in = "notes"
+alone = true
+after = ["web"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'TRY AT HOME: FINE MOTOR', then these ideas, one short line each, and their source: {web.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "notes-web-math"
+in = "notes"
+alone = true
+after = ["web-math"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'TRY AT HOME: MATH', then these ideas, one short line each, and their source: {web-math.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "notes-web-reading"
+in = "notes"
+alone = true
+after = ["web-reading"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'TRY AT HOME: READING', then these ideas, one short line each, and their source: {web-reading.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "notes-web-music"
+in = "notes"
+alone = true
+after = ["web-music"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'TRY AT HOME: MUSIC', then these ideas, one short line each, and their source: {web-music.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "notes-web-outdoor"
+in = "notes"
+alone = true
+after = ["web-outdoor"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'TRY AT HOME: OUTDOORS', then these ideas, one short line each, and their source: {web-outdoor.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "card-reading"
+in = "concept"
+alone = true
+after = ["web-reading"]
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, type this message and send it: 'Turn these ideas into one activity card for parents: a title, what you need, 3 steps. At most 50 words. Ideas:' followed, in the same message, by these ideas in short: {web-reading.output}"
+
+[[task]]
+id = "card-music"
+in = "concept"
+alone = true
+after = ["web-music"]
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, type this message and send it: 'Turn these ideas into one activity card for parents: a title, what you need, 3 steps. At most 50 words. Ideas:' followed, in the same message, by these ideas in short: {web-music.output}"
+
+[[task]]
+id = "card-outdoor"
+in = "concept"
+alone = true
+after = ["web-outdoor"]
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, type this message and send it: 'Turn these ideas into one activity card for parents: a title, what you need, 3 steps. At most 50 words. Ideas:' followed, in the same message, by these ideas in short: {web-outdoor.output}"
+
+[[task]]
+id = "books"
+surface = "https://www.gutenberg.org/ebooks/bookshelf/20"
+trusted = true
+
+max_turns = 10
+goal = "This page lists free children's books. Scroll down two or three times, slowly, and read the titles. Stay on that page: press no links. Then finish with 5 of them that are good to read aloud to a small child, one short line each starting '- Read ', then the title and its author, at most 9 words a line. No other text."
+
+[[task]]
+id = "reminders"
+surface = { kind = "app", app = "Reminders" }
+after = ["books"]
+trusted = true
+max_turns = 16
+goal = "In Reminders, make a list named 'Bedtime books' (File > New List, or the Add List button at the bottom left; use it if it is already there), select it, and add each of these as its own reminder, in order (type it, press return): {books.output}"
+
+[[task]]
+id = "reminders-plan"
+after = ["plan", "flow-2"]  # held back: work beside CapCut's steps
+in = "reminders"
+max_turns = 16
+goal = "In Reminders, make a list named 'Play plan' (the Add List button at the bottom left; use it if it is already there), select it, and add each day's activity of this plan as its own reminder, in order (type it, press return), 5 in all: {plan.output}"
+
+# While CapCut edits, the others go on: small steps that wait for its progress, so no window stands still.
+
+[[task]]
+id = "reminders-supplies"
+in = "reminders"
+alone = true
+after = ["supplies"]
+max_turns = 16
+goal = "In Reminders, make a list named 'Craft shopping' (the Add List button at the bottom left; use it if it is already there), select it, and add each of these as its own reminder, in order (type it, press return), without the dash: {supplies.output}"
+
+[[task]]
+id = "books-2"
+in = "books"
+alone = true
+after = ["flow-2"]
+max_turns = 10
+goal = "Open \"https://www.gutenberg.org/ebooks/bookshelf/20?start_index=26\", the next page of the same list of free children's books. Scroll down two or three times, slowly, and read the titles. Stay on that page: press no links. Then finish with 4 of them that are good for bedtime, one short line each starting '- Bedtime: ', then the title and its author, at most 9 words a line. No other text."
+
+[[task]]
+id = "reminders-bedtime"
+in = "reminders"
+alone = true
+after = ["books-2"]
+max_turns = 14
+goal = "In Reminders, select the list 'Bedtime books' at the left (make it if it is not there) and add each of these at its end as its own reminder, in order (type it, press return), without the dash; change nothing that is already there: {books-2.output}"
+
+[[task]]
+id = "rainy"
+in = "concept"
+alone = true
+after = ["capcut-1"]
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, type this message and send it: 'Now 5 rainy day activities for a 2 year old, using only things at home. One per line starting with a dash, at most 8 words a line. No other text.'"
+
+[[task]]
+id = "research-bedtime"
+in = "research"
+alone = true
+after = ["capcut-3"]
+wait = "settle"
+output = "page-text"
+max_turns = 8
+goal = "In the message box, ask: 'Now a calm bedtime routine: for each age 1 to 5, 1 short line, as Age 1: ... and so on. No other text.' and send it."
+
+[[task]]
+id = "books-3"
+in = "books"
+alone = true
+after = ["capcut-3"]
+max_turns = 10
+goal = "Open \"https://www.gutenberg.org/ebooks/bookshelf/20?start_index=51\", the next page of the same list of free children's books. Scroll down two or three times, slowly, and read the titles. Stay on that page: press no links. Then finish with 3 of them that are good for a rainy day, one short line each starting '- Rainy day: ', then the title and its author, at most 9 words a line. No other text."
+
+[[task]]
+id = "notes-bedtime"
+in = "notes"
+alone = true
+after = ["research-bedtime"]
+max_turns = 8
+goal = "The note 'Little learners: ages 1 to 5' is open in Notes. Add one section at its very end (click in the note's text, press cmd+down, then type; never change what is already there): all in ONE type command that begins with two new lines (\\n\\n), the line 'BEDTIME ROUTINE', then these lines, one for each age: {research-bedtime.output} Once it is typed, finish: never go back to fix spacing or layout."
+
+[[task]]
+id = "reminders-rainy"
+in = "reminders"
+alone = true
+after = ["rainy", "capcut-2"]
+max_turns = 16
+goal = "In Reminders, make a list named 'Indoor play' (the Add List button at the bottom left; use it if it is already there), select it, and add each of these as its own reminder, in order (type it, press return), without the dash: {rainy.output}"
+
+[[task]]
+id = "reminders-books"
+in = "reminders"
+alone = true
+after = ["books-3"]
+max_turns = 14
+goal = "In Reminders, select the list 'Bedtime books' at the left (make it if it is not there) and add each of these at its end as its own reminder, in order (type it, press return), without the dash; change nothing that is already there: {books-3.output}"

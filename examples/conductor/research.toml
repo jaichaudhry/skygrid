@@ -1,0 +1,32 @@
+# Two research chats and two web tasks at once, in four tiled
+# windows of the agent Chrome. Sign in first: freefall conduct chrome
+#   freefall conduct run examples/conductor/research.toml
+
+[[task]]
+id = "chatgpt"
+trusted = true  # the goal says what to type and send here
+surface = "https://chatgpt.com"
+goal = "In the message box, ask: 'In 5 bullets, what are the trade-offs of CDP vs Accessibility APIs for automating macOS apps?' and send it."
+wait = "settle"
+output = "page-text"
+
+[[task]]
+id = "claude"
+trusted = true  # the goal says what to type and send here
+surface = "https://claude.ai/new"
+goal = "In the message box, ask: 'In 5 bullets, what are good ways to tell that a streaming chat answer has finished?' and send it."
+wait = "settle"
+output = "page-text"
+
+[[task]]
+id = "weather"
+trusted = true  # the goal says what to type and send here
+surface = "https://duckduckgo.com"
+goal = "Search for the weather in San Francisco this weekend and finish with done and a one-line forecast."
+
+[[task]]
+id = "followup"
+trusted = true  # the goal says what to type and send here
+surface = "https://duckduckgo.com"
+after = ["chatgpt"]
+goal = "Here are notes from another task:\n{chatgpt.output}\n\nSearch the web for the first bullet's main term and finish with done and a one-line definition."

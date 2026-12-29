@@ -86,7 +86,24 @@ public final class AppleOnDeviceSpeech: OnDeviceRecognizer {
         let r = SFSpeechAudioBufferRecognitionRequest()
         r.requiresOnDeviceRecognition = true
         r.shouldReportPartialResults = false
+        // Sentence ends let the Conductor split "Ask ChatGPT ... Spotify volume 30." into two.
+        r.addsPunctuation = true
+        r.contextualStrings = expectedWords()
         return r
+    }
+
+    /// Names said to the Conductor, so the recognizer spells them right: its windows, and the
+    /// people you pre-approved for Slack (~/.freefall/send_ok_to.txt, one name a line).
+    public static func expectedWords() -> [String] {
+        var words = ["ChatGPT", "Claude", "Claude Code", "Slack", "Spotify", "VS Code", "Codex"]
+        let file = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".freefall/send_ok_to.txt")
+        if let text = try? String(contentsOf: file, encoding: .utf8) {
+            for line in text.split(separator: "\n") {
+                let name = line.trimmingCharacters(in: .whitespaces)
+                if !name.isEmpty, !name.hasPrefix("#"), name.count <= 40 { words.append(name) }
+            }
+        }
+        return Array(words.prefix(100))
     }
 
     /// Push to talk's PCM16 as a buffer the recognizer takes.

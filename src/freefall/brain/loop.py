@@ -3140,6 +3140,9 @@ class Brain:
             self._decider_fallback_printed = True
             self.print(decider_failure.notice(cls))
 
+    def _turn_frame(self, turn: int, frame: Frame) -> None:
+        """The screenshot this turn is planned from: kept by subclasses that keep a run's frames."""
+
     def _log(self, type_: str, **fields) -> None:
         if self.telemetry:
             self.telemetry.event(type_, **fields)
@@ -7748,12 +7751,14 @@ class Brain:
             self._spoke = True
             self._answer_said = True
             self._answered = True
+            self._note_answer(cmd.args["text"])
         elif cmd.verb == "inspect":
             self._turn_inspects.append(cmd.as_written)
             self._inspect(cmd, frame)
         elif cmd.verb == "done":
             self._done_summary = cmd.args["text"] or "done"
             self._claimed_done = self._done_summary  # kept after a send-back: an early done reads it
+            self._answers_closed = True
 
         if self._menu_opened_by is not None and menu_opener_key(cmd, {"menu": "opened"}) == self._menu_opened_by:
             # The press that opened this menu button's menu ran, and no line
@@ -8501,6 +8506,13 @@ class Brain:
     def _finish_timing(self, timing: ActionTiming) -> None:
         self.timings.append(timing)
 
+    def _note_answer(self, text: str) -> None:
+        """Keep the written answers up to the task's last done. One written after a refused done
+        starts over: it replaces the earlier try."""
+        if getattr(self, "_answers_closed", False):
+            self.answers, self._answers_closed = [], False
+        self.answers = [*getattr(self, "answers", []), text]
+
     def _task_cmd(self, cmd: Command) -> None:
         op = cmd.args["op"]
         if op == "add":
@@ -8840,7 +8852,7 @@ class Brain:
         cursor_px = self._cursor_px(frame)
         a = self.tasks.get(self.note_task_id) if self.note_task_id is not None else self.tasks.active()
         parts = dict(
-            task=self.task,
+            task=self._planner_task(),
             frame=frame,
             turn=turn,
             max_turns=self.cfg.max_turns,
@@ -8892,6 +8904,7 @@ class Brain:
             f"turn {turn}: frame #{frame.seq} age {1000 * (request_t - obs_t):.0f} ms, "
             f"{frame.width}x{frame.height}, {len(frame.jpeg) // 1024} KB -> {self.provider.name}"
         )
+        self._turn_frame(turn, frame)
         self._log(
             "turn",
             turn=turn,
@@ -9235,6 +9248,7 @@ class Brain:
             ttft_ms=ttft,
             input_tokens=getattr(pt, "input_tokens", None),
             output_tokens=getattr(pt, "output_tokens", None),
+            cost=getattr(pt, "cost_usd", None),
             repeated_chunks=guard.repeats,
             reordered_chunks=guard.reordered,
             restarts=guard.restarts,
@@ -11279,6 +11293,15 @@ class Brain:
             and not any(c.verb in MUTATING and r.error is None for c, r in self.acted[self._admit_mark :])
         )
 
+    def _planner_task(self) -> str:
+        """The task as the planner reads it. A subclass that tells the planner more than the user
+        asked adds it here, never to `self.task`: the rules and the gate read that as the request."""
+        return self.task
+
+    def _judged_task(self) -> str:
+        """The task as the done checks read it."""
+        return self.task
+
     async def _early_done(self) -> float | None:
         """step_done about the whole task on the settled frame."""
         if self._frames_held_now():
@@ -11316,7 +11339,7 @@ class Brain:
                 decider_ok=not rec.decider_failed,
             ),
         )
-        text = f"Task: {task}\nExpected effect: everything the task asks for is complete."
+        text = f"Task: {self._judged_task()}\nExpected effect: everything the task asks for is complete."
         text += dq.lines_that_ran_text(self.confirmed) + await self._app_state(frame)
         parts = done_proof.part_questions(task)
         proved, answers = await table_proof.race(
@@ -11715,7 +11738,7 @@ class Brain:
             return table_proof.PROOF_P
         answers = await self._decide(
             [dq.step_done()],
-            text=f"Task: {self.task}\nExpected effect: {summary}"
+            text=f"Task: {self._judged_task()}\nExpected effect: {summary}"
             + dq.lines_that_ran_text(self.confirmed)
             + await self._app_state(frame),
             images=[frame],

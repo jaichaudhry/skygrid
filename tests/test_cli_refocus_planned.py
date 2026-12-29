@@ -1309,6 +1309,9 @@ WINDOW_SITES = {
     ("Shots.swift", "contentRect"): 1,
     ("Overlay.swift", "contentRect"): 1,
     ("DrawOverlay.swift", "contentRect"): 1,
+    # the Conductor's overlay (`--strips`): click-through always, checked below
+    ("ConductorOverlay.swift", "contentRect"): 1,
+    ("ConductorOverlay.swift", "level"): 1,
     ("SelfTest.swift", "contentViewController"): 1,
     ("main.swift", "contentViewController"): 1,
     ("CommandPanel.swift", "level"): 1,
@@ -1368,6 +1371,9 @@ def test_freefall_full_display_windows_are_the_click_through_overlays():
     assert "OverlayGeometry.appKitFrame(of: d" in panel  # a whole display
     assert "level = NSWindow.Level(rawValue: NSWindow.Level.screenSaver.rawValue - 1)" in panel  # layer 999
     assert "ignoresMouseEvents = true" in panel
+
+    strips = (APP_SOURCES / "FreefallClient" / "UI" / "ConductorOverlay.swift").read_text(encoding="utf-8")
+    assert "ignoresMouseEvents = true" in strips and "ignoresMouseEvents = false" not in strips
 
 
 class StoreUser32(FakeUser32):

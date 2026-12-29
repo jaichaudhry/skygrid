@@ -469,6 +469,16 @@ class FakeSTT:
         return " ".join(words[:n])
 
 
+class AppleSTT:
+    """stt = "apple": the Mac app transcribes push to talk with Apple's speech on the Mac.
+    The brain hears no audio; asked to transcribe, it refuses, so the app does it."""
+
+    name = "apple"
+
+    async def transcribe(self, pcm: bytes, rate: int) -> str:
+        raise SpeechOff("stt is apple: the app transcribes push to talk on this Mac")
+
+
 def make_stt(spec: str, config: Config) -> STT:
     vendor, model = split_spec(spec)
     language = getattr(config, "stt_language", "")
@@ -476,6 +486,8 @@ def make_stt(spec: str, config: Config) -> STT:
         return FakeSTT(model)
     if vendor == "off":
         return OffSTT()
+    if vendor == "apple":
+        return AppleSTT()
     if vendor == LOCAL_VENDOR:
         return LocalWhisper(model, config.base_url_unchecked(LOCAL_VENDOR), language)
     if vendor in {"openai", "groq", "openai-compatible"}:
