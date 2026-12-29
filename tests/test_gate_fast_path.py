@@ -522,6 +522,7 @@ def test_ordinary_fast_lines_carry_ax_only_and_other_lines_do_not(monkeypatch):
     sent = []
     asyncio.run(run_task(monkeypatch, 'type #1 "Jev"\npress #2\ndone "searched"\n', sent=sent))
     flags = {c["line"]: c.get("ax_only") for c in sent}
+    # The fast click tier (tests/test_gate_fast_click.py) is off unless you turn it on.
     assert flags['type #1 "Jev"'] is True and flags["press #2"] is None
 
 

@@ -1,0 +1,29 @@
+# Talk to the fleet: start this, then hold the Freefall app's push-to-talk key and speak.
+#   freefall conduct run examples/conductor/voice.toml --yes-live --keep-open
+# "ask ChatGPT ...", "ask Claude ...", "tell robin ..." (Slack), "spotify volume 30",
+# "yes" / "send it" (answers the question waiting), "stop the chatgpt one", or anything else
+# (a new browser window for it).
+
+[[task]]
+id = "chatgpt"
+trusted = true
+surface = "https://chatgpt.com"
+goal = "Check that the page shows the ChatGPT message box, then finish with done."
+
+[[task]]
+id = "claude"
+trusted = true
+surface = "https://claude.ai/new"
+goal = "Check that the page shows the Claude message box, then finish with done."
+
+[[task]]
+id = "slack"
+surface = { kind = "slack" }
+goal = "watch"
+wait = "watch"
+wait_max_s = 7200
+
+[[task]]
+id = "spotify"
+surface = { kind = "spotify" }
+goal = "status"

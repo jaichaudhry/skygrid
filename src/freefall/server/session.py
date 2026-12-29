@@ -491,6 +491,8 @@ class Session:
         self.last_planned = None  # (task id, brain) of the last planner run: its sends count for the next list task
         self.ends: dict[int, str] = {}  # task id -> its run's status, until the list reads it
         self.closing = False
+        self._handoffs: set[asyncio.Task] = set()  # requests on their way to a Conductor
+        self._handoff_turn = asyncio.Lock()
         # A Live `act` or `draw` batch holds the turn (live_turn). idle()
         # watches this as well as `job`: Live does not use `job`, and a second
         # turn would share one cmd_id. acting_owner is the Live tool task that
@@ -1045,6 +1047,135 @@ class Session:
             except Exception:
                 raise exc from None
 
+    def _watch_conductor(self) -> None:
+        """Once you talk to a Conductor: say each question it waits on (a Slack send, say),
+        once, as it comes, so you know to answer "yes" or "no"."""
+        if getattr(self, "_asking_task", None) is None or self._asking_task.done():
+            self._asking_task = asyncio.create_task(self._asking_loop(), name="conductor-asking")
+
+    async def _asking_loop(self) -> None:
+        from ..conductor import handoff
+
+        said: set[int] = set()
+        while True:
+            st = handoff.running()
+            if st is None:
+                return
+            for q in await handoff.asking(st):
+                if q.get("id") not in said:
+                    said.add(q.get("id"))
+                    await self.emit("live.transcript", role="agent", text=str(q.get("say", ""))[:300], final=True)
+                    await self.emit("say", text=str(q.get("say", ""))[:300])
+            await asyncio.sleep(1.0)
+
+    def conductor_up(self) -> bool:
+        from ..conductor import handoff
+
+        return handoff.running() is not None
+
+    def _hand_off(self, work) -> None:
+        """Run a hand-off beside the message loop: the Conductor can take a minute and a half to
+        answer, and Esc, confirmations and frames must not wait for it."""
+
+        async def go():
+            try:
+                await work
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
+                log(f"hand-off failed: {type(exc).__name__}: {exc}")
+                with suppress(Exception):
+                    await self.emit("error", code="bad_event", message=f"Not started: {str(exc)[:160]}")
+
+        task = asyncio.create_task(go(), name="conductor-handoff")
+        self._handoffs.add(task)
+        task.add_done_callback(self._handoffs.discard)
+
+    async def _stop_local(self) -> None:
+        """ "Stop" with a Conductor running also stops this app's own task (a History replay, a task
+        started before the Conductor was), and every request still on its way to the Conductor: sent
+        after the stop, it would start new work."""
+        for job in self._handoffs:
+            if job is not asyncio.current_task():
+                job.cancel()
+        if self.turn_busy():
+            await self.stop()
+
+    def _own_routine(self, text: str) -> bool:
+        """The name of a routine saved in this app: replayed here, never sent on as ordinary text."""
+        return routines.match(self.routines, text) is not None
+
+    async def typed(self, text: str) -> None:
+        """Text you typed, with a Conductor running: to it, or this app's own task if it is gone."""
+        if is_stop(text):
+            await self._stop_local()
+        if not await self.to_conductor(text):
+            await self.start(text, user=True, typed=True)
+
+    async def to_conductor(self, text: str) -> bool:
+        """With a Conductor running, what you said or typed goes to it (it picks the window);
+        its answer shows in the app. False when none is running."""
+        from ..conductor import handoff
+
+        st = handoff.running()
+        if st is None:
+            return False
+        await self.emit("live.transcript", role="user", text=text[-400:], final=True)
+        if is_stop(text):
+            r = await handoff.say(text, st)  # never behind another request
+        else:
+            async with self._handoff_turn:  # in the order you said them
+                r = await handoff.say(text, st)
+        if r is None:
+            log("conductor: only its state file is left; doing it here")
+            return False
+        self._watch_conductor()
+        reply = r.get("reply") or ("Sent to the Conductor" if r.get("ok") else "The Conductor did not take it")
+        log(f"conductor: {'ok' if r.get('ok') else 'not routed'} ({len(text)} chars)")
+        await self.emit("live.transcript", role="agent", text=reply[:400], final=True)
+        return True
+
+    async def live_heard(self, text: str) -> None:
+        """Live mode: one sentence heard. Said to us, it goes to the Conductor (Claude decides
+        what it asks); the reply is spoken (Speak replies) and shown. Else nothing happens."""
+        from ..conductor import handoff
+
+        text = clean_transcript(text)
+        if not text:
+            return
+        st = handoff.running()
+        if st is None:
+            if is_stop(text):
+                await self.stop()
+            else:
+                await self.emit(
+                    "live.transcript",
+                    role="agent",
+                    final=True,
+                    text="Live mode with Claude needs the Conductor running",
+                )
+            return
+        if is_stop(text):
+            await self._stop_local()
+            r = await handoff.say(text, st, live=True)
+        else:
+            async with self._handoff_turn:  # a sentence can finish the one before it
+                r = await handoff.say(text, st, live=True)
+        if r is None:
+            await self.emit(
+                "live.transcript", role="agent", final=True, text="Live mode with Claude needs the Conductor running"
+            )
+            return
+        self._watch_conductor()
+        if r.get("ignored"):
+            log(f"live: not for us ({len(text)} chars)")
+            return
+        await self.emit("live.transcript", role="user", text=text[-400:], final=True)
+        reply = (r.get("reply") or "").strip()
+        log(f"live: {'ok' if r.get('ok') else 'not done'} ({len(text)} chars)")
+        if reply:
+            await self.emit("say", text=reply[:300])
+
     async def heard(self, text: str) -> None:
         """A transcript the app made on device after this brain could not
         transcribe the recording: the same path as this brain's own (noise
@@ -1055,6 +1186,10 @@ class Session:
         try:
             failure = None
             text = transcript
+            if text is None and self.cfg.stt == "apple":
+                # Apple's speech on this Mac: the app transcribes its own copy (no error shown).
+                await self.emit("error", code="audio", message="Using Apple speech on this Mac.", speech_fallback=True)
+                return
             if text is None and early is not None:
                 # Started in the pause before release; None when they spoke
                 # again after it, or it failed: then transcribe it all.
@@ -1076,14 +1211,23 @@ class Session:
                 await self.emit("error", code="audio", message=CUT_OFF_OPEN)
                 return
             failure = "Speech recognized. Task did not start."
+            if not is_stop(text) and await self.answers_drive(text, "voice"):
+                return  # a yes or no to this app's open Drive ask: never sent on to a Conductor
+            own = self._own_routine(text)
+            if transcript is None and not own and self.conductor_up():
+                # Beside this one: the next push to talk ("stop") is not refused as still transcribing.
+                self._hand_off(self.heard(text))
+                return
+            if is_stop(text) and self.conductor_up():
+                await self._stop_local()
+            if not own and await self.to_conductor(text):
+                return
             if is_stop(text):
                 # "stop", "arrête", "توقف" ...: stop like Esc twice, even while
                 # a task runs (a new task would only be refused as busy).
                 failure = "Heard stop. Could not stop the task."
                 await self.stop()
                 return
-            if await self.answers_drive(text, "voice"):
-                return  # a yes or no to the open Drive ask, not a new task
             if self.live is not None or self._live_starting:
                 # A recording that ended as Live came on: Live hears the user
                 # now, so it starts no planner task next to it. A stop word
@@ -1236,19 +1380,32 @@ class Session:
                     required and (replay or spoken or not routines.match(self.routines, d["text"], exact=True))
                 ):
                     raise ValueError("unknown routine")
-                if spoken:
+                if d.get("live"):
+                    # Live mode with Claude: a sentence the always-open mic heard (Apple speech
+                    # on the Mac). The Conductor judges whether it was for us.
+                    if self.conductor_up():
+                        self._hand_off(self.live_heard(str(d["text"])))
+                    else:
+                        await self.live_heard(d["text"])
+                elif spoken:
                     # The app's on-device transcript of the push to talk this
                     # brain could not transcribe (`speech_fallback`): handled
                     # as speech, with the pointer from its input.audio.end.
-                    await self.heard(d["text"])
+                    if self.conductor_up():
+                        self._hand_off(self.heard(str(d["text"])))
+                    else:
+                        await self.heard(d["text"])
                 elif not replay and await self.answers_drive(d["text"], "text"):
                     pass  # a yes or no to the open Drive ask, not a new task
                 else:
                     self.request_pointer = _point(d.get("pointer"))
                     # Typed by the user, unless it is a History replay: a replayed
                     # title may be model text, so it never becomes a user task.
-                    # It may also have been spoken, so it is not marked typed.
-                    await self.start(d["text"], user=not replay, typed=not replay)
+                    if not replay and not self._own_routine(str(d["text"])) and self.conductor_up():
+                        self._hand_off(self.typed(str(d["text"])))
+                    else:
+                        # It may also have been spoken, so it is not marked typed.
+                        await self.start(d["text"], user=not replay, typed=not replay)
             case "client.state":
                 held = d.get("held", [])
                 if not isinstance(held, list) or not all(isinstance(k, str) for k in held):
@@ -2991,12 +3148,15 @@ class Session:
                 # not started yet still answers, except when the session closes.
                 tools = self.live.cancel_tools(reply_queued=not getattr(self, "closing", False))
             self.fresh_after = self.clock.now()
+            # A hand-off too: after Esc it must not come back and start its task here instead.
             # Every job this session started, finished or not. A finished one
             # is collected too: its exception is retrieved here, so a speech or
             # planning failure that landed while the client was going away does
             # not also leave "Task exception was never retrieved" in brain.log.
             jobs = [
-                job for job in (self.transcription, self.list_job, self.job) if job and job != asyncio.current_task()
+                job
+                for job in (self.transcription, self.list_job, self.job, *self._handoffs)
+                if job and job != asyncio.current_task()
             ]
             cancelled = [job for job in jobs if not job.done()]
             for job in cancelled:
@@ -3040,6 +3200,9 @@ class Session:
         return self._typed_line
 
     async def close(self):
+        watcher = getattr(self, "_asking_task", None)
+        if watcher is not None and not watcher.done():
+            watcher.cancel()
         load_task_modules()  # a session.create that failed did not load it
         # A client that is gone will never answer. Anything still waiting on it
         # (a command's acknowledgement, an element query, a confirmation) ends

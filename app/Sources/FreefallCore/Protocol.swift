@@ -463,10 +463,13 @@ public struct InputTextAppend: Codable, Equatable, Sendable {
     /// The app's on-device transcript of a push to talk the brain could not
     /// transcribe: handled as speech (docs/PROTOCOL.md).
     public var spoken: Bool? = nil
-    public init(text: String, replay: Bool? = nil, spoken: Bool? = nil) {
+    /// Live mode with Claude: a sentence the always-open mic heard (Apple speech on the Mac).
+    public var live: Bool? = nil
+    public init(text: String, replay: Bool? = nil, spoken: Bool? = nil, live: Bool? = nil) {
         self.text = text
         self.replay = replay
         self.spoken = spoken
+        self.live = live
     }
 }
 

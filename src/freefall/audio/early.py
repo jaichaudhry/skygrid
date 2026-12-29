@@ -55,6 +55,8 @@ def check_mode(value) -> str:
 
 def early_enabled(config) -> bool:
     """Whether `config` asks for early transcription with its speech-to-text."""
+    if getattr(config, "stt", "") == "apple":  # the app transcribes: nothing to start early
+        return False
     mode = check_mode(getattr(config, "stt_early", "auto"))
     if mode == "off":
         return False

@@ -91,3 +91,17 @@ def test_failed_history_insert_rolls_back_the_task_change(tmp_path, operation):
 
     with closing(TaskStore(path)) as store:
         assert store.list() == before
+
+
+def test_a_how_note_stays_in_view_past_newer_progress_notes():
+    from freefall.tasks import TaskStore
+
+    s = TaskStore()
+    t = s.add("make 4 beats", activate=True)
+    s.note_for(t.id, "HOW: open the video, more menu, save frame, + in the prompt box, pick the frame")
+    for i in range(12):
+        s.note_for(t.id, f"progress {i}")
+    notes = s.notes(t.id)
+    assert notes[0].startswith("HOW:") and notes[-1] == "progress 11" and len(notes) == 11
+    s.note_for(t.id, "HOW: the same, faster")  # a new one in the recent ten: not listed twice
+    assert sum(n.startswith("HOW:") for n in s.notes(t.id)) == 2

@@ -1,0 +1,15 @@
+# Two Mac apps at once, each with its own invisible pointer: the real cursor and the front app
+# stay yours. Use a CapCut project made for testing; the CapCut task works in whatever is open.
+#   freefall conduct run examples/conductor/native.toml --yes-live
+
+[[task]]
+id = "capcut"
+surface = { kind = "app", app = "CapCut" }
+goal = """In CapCut's timeline (bottom half), move the playhead to about the 2 second mark by dragging it, \
+then split the clip there with the Split button in the timeline toolbar (the first button after the redo arrow). \
+Finish with done once the timeline shows two clips, saying how long the first one is."""
+
+[[task]]
+id = "calculator"
+surface = { kind = "app", app = "Calculator" }
+goal = "Work out 1234 x 56 by clicking Calculator's buttons (clear it first with C or AC), then finish with done, saying the result."

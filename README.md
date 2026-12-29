@@ -163,6 +163,17 @@ text provider and defaults for the others. To test just one model, use
 `freefall doctor --ping --ping-spec gemini:YOUR_MODEL_ID`. A ping that returns no text within
 20 tokens is inconclusive about model access and appears as a failed check.
 
+## Conductor: many windows at once (preview)
+
+One request, many windows working at the same time. The Conductor gives each task its own planner and its own window: browser tabs, Mac apps such as Notes, Reminders and CapCut, terminals, VS Code, Slack and Spotify. Tasks hand results to each other, and you can add work by typing or talking while they run. Your pointer stays yours almost all the time.
+
+```bash
+.venv/bin/freefall conduct chrome                                   # sign in once, in the agent's own Chrome
+.venv/bin/freefall conduct run examples/conductor/research.toml     # four windows at once
+```
+
+It runs from source on macOS and asks before anything the safety check flags, unless you mark a task as trusted. Read [CONDUCTOR.md](CONDUCTOR.md) first: it covers setup, writing your own fleet, voice, and what it may do on your Mac.
+
 ## How it works
 
 <p align="center">

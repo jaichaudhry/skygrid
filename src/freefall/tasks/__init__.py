@@ -62,6 +62,7 @@ class TaskStore:
         self.next_id = next_id
         self.on_disk = not in_memory
         self._raw_notes: dict[int, str] = {}  # note id -> the note as written (on disk: stored scrubbed)
+        self._how: dict[int, list[str]] = {}  # each task's HOW: notes, always shown (see notes())
         if in_memory:
             # Sessions publish notes for every task. The rowid already orders each task's notes by id.
             self.db.execute("CREATE INDEX notes_by_task ON notes(task_id)")
@@ -172,6 +173,8 @@ class TaskStore:
         )
         if stored != text:
             self._raw_notes[cur.lastrowid] = text
+        if task_id is not None and text.startswith("HOW:"):
+            self._how.setdefault(task_id, []).append(text)  # kept in view: see notes()
         self.db.commit()
 
     def notes(self, task_id: int | None = None, limit: int = 10) -> list[str]:
@@ -181,7 +184,12 @@ class TaskStore:
             rows = self.db.execute(
                 "SELECT id, text FROM notes WHERE task_id=? ORDER BY id DESC LIMIT ?", (task_id, limit)
             )
-        return [self._raw_notes.get(r[0], r[1]) for r in rows][::-1]
+        recent = [self._raw_notes.get(r[0], r[1]) for r in rows][::-1]
+        # "HOW:" notes (the steps it found for something it must do again) stay in view: Flow's way to
+        # start beat 2 from beat 1's last frame took 27 turns to find, and progress notes had pushed it
+        # out of sight by beat 3 (2026-12-21).
+        how = self._how.get(task_id, [])[-5:] if task_id is not None else []
+        return [n for n in how if n not in recent] + recent
 
     def log(self, kind: str, text: str, task_id: int | None = None) -> None:
         with self.db:

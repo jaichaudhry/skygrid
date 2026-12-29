@@ -182,7 +182,15 @@ class ElementTable:
                 line += " (behind another window: press it by number, a click there misses)"
             if n == focused and el.get("role") not in SECURE_ROLES:
                 line += " (keyboard focus)"
-            out.append(f"{line} @{cx},{cy}")
+            line += f" @{cx},{cy}"
+            if el.get("span"):
+                # A wide item (a timeline clip, a slider): its edges, so a drag can start on one.
+                x1, y1, x2, y2 = el["x"], el["y"], el["x"] + el["w"], el["y"] + el["h"]
+                if space == "norm1000":
+                    x1, x2 = (round(v * 1000 / max(1, self.width)) for v in (x1, x2))
+                    y1, y2 = (round(v * 1000 / max(1, self.height)) for v in (y1, y2))
+                line += f" box {x1},{y1}-{x2},{y2}"
+            out.append(line)
         return out
 
     def state_text(self, limit: int = 40) -> str:
@@ -308,6 +316,8 @@ def _element(e: Any, w: int, h: int) -> dict | None:
         el["layer"] = e["layer"]
     if e.get("suggestion") is True:
         el["suggestion"] = True
+    if e.get("span") is True:
+        el["span"] = True
     return el
 
 
