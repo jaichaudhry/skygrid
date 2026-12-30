@@ -630,7 +630,13 @@ class FleetBrain(Brain):
         if counts and counts[1] > counts[0]:
             self.print(f"early done: the asked text shows in the conversation ({counts[0]} -> {counts[1]})")
             return 1.0
-        return await super()._early_done()
+        p = await super()._early_done()
+        if getattr(self, "owes_answer", False) and p is not None:
+            # Its result is what the planner writes with done. A results page "looked done" at p 0.90
+            # while the forecast was being written: the task ended without it, and the next task was
+            # handed "verified complete" (2026-12-29).
+            return min(p, float(self.cfg.early_done_threshold or 1.0) - 0.01)
+        return p
 
     async def _verify_done(self, summary: str, retry_until: float | None = None) -> float | None:
         p = await self._verify_done_inner(summary, retry_until)
@@ -1507,6 +1513,7 @@ class Conductor:
                     note += OVERLAY_NOTE
                 brain.goal = goal
                 brain.waits_after = t.spec.wait == "settle"
+                brain.owes_answer = t.spec.output == "summary" and not brain.waits_after
                 brain.answers = []
                 brain.start_frame = t.surface.ring.newest()  # the screen before the task, for the done check
                 brain.start_text = before
