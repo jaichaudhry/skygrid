@@ -14,7 +14,8 @@ ROOT = Path(__file__).resolve().parents[1]
 # Dev tree: the public README and site sources; the public tree serves them as
 # README.md and docs/ with {{REPO_URL}} filled in.
 PUBLIC = ROOT / "scripts" / "public"
-README = PUBLIC / "README.md" if PUBLIC.is_dir() else ROOT / "README.md"
+# This fork keeps Freefall's own README as FREEFALL.md.
+README = PUBLIC / "README.md" if PUBLIC.is_dir() else ROOT / "FREEFALL.md"
 SITE_DIR = PUBLIC / "site" if PUBLIC.is_dir() else ROOT / "docs"
 SITE = SITE_DIR / "index.html"
 LLMS = SITE_DIR / "llms.txt"
