@@ -40,11 +40,19 @@ WINDOWS_KNOWN_FAILURES: dict[str, str] = {
 }
 
 
+# The Conductor (src/freefall/conductor) works Mac windows and runs on macOS only (CONDUCTOR.md).
+MACOS_ONLY = "tests/test_conductor"
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     if sys.platform != "win32":
         return
     for item in items:
-        reason = WINDOWS_KNOWN_FAILURES.get(item.nodeid.split("[", 1)[0].replace("\\", "/"))
+        name = item.nodeid.split("[", 1)[0].replace("\\", "/")
+        if name.startswith(MACOS_ONLY):
+            item.add_marker(pytest.mark.skip(reason="the Conductor runs on macOS only"))
+            continue
+        reason = WINDOWS_KNOWN_FAILURES.get(name)
         if reason:
             item.add_marker(pytest.mark.skip(reason=f"Windows: {reason} ({ISSUE})"))
 

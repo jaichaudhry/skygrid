@@ -124,3 +124,15 @@ def test_each_question_the_conductor_waits_on_is_said_once(state, monkeypatch):
     finally:
         s.emit = AsyncMock()
         asyncio.run(s.close())
+
+
+def test_on_windows_no_conductor_is_looked_for(monkeypatch, tmp_path):
+    """os.kill(pid, 0) only looks on macOS; on Windows it sends Ctrl+C."""
+    state = tmp_path / "conductor.json"
+    state.write_text(json.dumps({"url": "http://127.0.0.1:1", "token": "t", "pid": os.getpid()}))
+    monkeypatch.setattr(handoff, "STATE_FILE", state)
+    monkeypatch.delenv("FREEFALL_CONDUCTOR", raising=False)
+    assert handoff.running() is not None
+    monkeypatch.setattr(handoff.os, "kill", lambda *a: pytest.fail("signalled"))
+    monkeypatch.setattr(handoff.sys, "platform", "win32")
+    assert handoff.running() is None

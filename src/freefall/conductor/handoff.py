@@ -11,6 +11,7 @@ import asyncio
 import http.client
 import json
 import os
+import sys
 import urllib.error
 import urllib.request
 
@@ -22,6 +23,8 @@ CHECK_S = 3.0  # a Conductor that does not answer a small question within this i
 def running() -> dict | None:
     """The running Conductor's address and token, or None."""
     if os.environ.get("FREEFALL_CONDUCTOR", "auto").lower() in {"off", "0", "no", "false"}:
+        return None
+    if sys.platform == "win32":  # it runs on macOS only, and there os.kill(pid, 0) sends Ctrl+C
         return None
     try:
         st = json.loads(STATE_FILE.read_text())
