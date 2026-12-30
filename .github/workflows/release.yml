@@ -35,6 +35,8 @@ jobs:
   # Mac updater keeps offering the release it is already running.
   version:
     name: version
+    # Skygrid keeps this file so Freefall's updates merge cleanly; it runs only in Freefall's own repo.
+    if: github.repository == 'walidboulanouar/freefall'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -251,7 +253,7 @@ jobs:
   release:
     name: draft-release
     needs: [version, dmg, appimage, msi]
-    if: ${{ !cancelled() && !failure() }}
+    if: ${{ !cancelled() && !failure() && github.repository == 'walidboulanouar/freefall' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
