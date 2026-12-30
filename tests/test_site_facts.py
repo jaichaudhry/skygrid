@@ -303,7 +303,7 @@ def test_readme_has_windows_steps_that_work_after_the_msi():
     each of which ships."""
     # The dev tree renders the public README from scripts/public; the exported tree has it at the root.
     public = ROOT / "scripts" / "public" / "README.md"
-    readme = (public if public.is_file() else ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (public if public.is_file() else ROOT / "FREEFALL.md").read_text(encoding="utf-8")
     start = readme.index("**Windows x64 preview.**")
     section = readme[start : readme.index("\n**", start + 1)]
     for needle in (

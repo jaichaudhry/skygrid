@@ -4,12 +4,13 @@ The Conductor runs a *fleet*: several tasks at the same time, each with its own 
 Browser windows, Mac apps, terminals, VS Code, Slack and Spotify can all work side by side, hand results to each
 other, and take new instructions while they run, typed or spoken. Your own pointer stays yours almost all the time.
 
-It is a preview, for macOS only, and it runs from source.
+It is the main part of [Skygrid](README.md), and runs through the `freefall` command. It is a work in progress: an
+early preview, for macOS only, that runs from source.
 
 ## Set up
 
 You need macOS 14 or later on Apple silicon, Google Chrome, Python 3.11 or later, and a key for a model (see
-[Use any model](README.md#use-any-model)). From the root of this repository:
+[Use any model](FREEFALL.md#use-any-model)). From the root of this repository:
 
 ```bash
 make app                                                     # the Python brain in .venv, and Freefall.app
