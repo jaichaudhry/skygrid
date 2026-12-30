@@ -2,6 +2,10 @@
 
 <p align="center"><b>One request. Many windows, all working at once.</b></p>
 
+https://github.com/user-attachments/assets/08cc42b5-f6d4-4f5c-b333-02a177469196
+
+<p align="center"><sub>Real screen recordings, sped up and cut from more than one run. The voice is AI.</sub></p>
+
 > **🚧 Work in progress.** Skygrid is an early preview. It runs from source on macOS only, things will break and change,
 > and it makes mistakes. Model calls cost money, so start with something small and watch the first run.
 
