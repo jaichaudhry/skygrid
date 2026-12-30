@@ -25,6 +25,8 @@ from . import task as T
 
 SLOW_HELPER_S = 3.0  # a helper call slower than this is written to helper.log
 
+LONG_RUN = 200  # with more tasks than this the summary is written at most once a second
+
 CURRENT: "RunLog | None" = None
 
 
@@ -41,6 +43,7 @@ class RunLog:
         self.dir = d
         self.started = time.time()
         self.credits_start: float | None = None
+        self._summary_at = 0.0
         latest = root / "latest"
         try:
             if latest.is_symlink() or latest.exists():
@@ -86,6 +89,9 @@ class RunLog:
         return cost, tin, tout
 
     def write_summary(self, tasks: dict[str, Any], final: bool = False, credits_end: float | None = None) -> None:
+        if not final and len(tasks) > LONG_RUN and time.monotonic() - self._summary_at < 1:
+            return
+        self._summary_at = time.monotonic()
         rows = {}
         total = 0.0
         for i, t in tasks.items():
@@ -111,7 +117,8 @@ class RunLog:
                 out["openrouter_spent"] = round(self.credits_start - credits_end, 4)
         try:
             tmp = self.dir / "summary.json.tmp"
-            tmp.write_text(json.dumps(out, indent=1, default=str))
+            # Rewritten at every status change: only the last one is laid out for reading (indent is slow).
+            tmp.write_text(json.dumps(out, indent=1 if final else None, default=str))
             os.replace(tmp, self.dir / "summary.json")
         except OSError:
             pass

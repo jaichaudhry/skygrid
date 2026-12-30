@@ -158,7 +158,8 @@ class Dashboard:
         self.port = self.server.sockets[0].getsockname()[1]
         STATE_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         fd = os.open(STATE_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        os.fchmod(fd, 0o600)  # the mode above counts only for a new file
+        if hasattr(os, "fchmod"):  # not on every Python on Windows
+            os.fchmod(fd, 0o600)  # the mode above counts only for a new file
         with os.fdopen(fd, "w") as f:
             json.dump({"url": self.url, "token": self.token, "pid": os.getpid()}, f)
         return self
