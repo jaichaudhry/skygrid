@@ -158,7 +158,8 @@ def plan(
     window_of = window_of or {}
     said = clean(text)
     low = said.lower()
-    if spoken and on is None:
+    # Typed (`conduct say "stop"`) counts too: it answered "not routed" and the task ran on.
+    if on is None and (spoken or is_stop(text) or STOP_ALL.match(clean(text).lower())):
         # "never mind", "abort", "arrête": every stop word Freefall knows. "Cancel" also says no: with
         # one question waiting it answers that, otherwise it stops everything.
         halt = bool(STOP_ALL.match(low)) or is_stop(said)

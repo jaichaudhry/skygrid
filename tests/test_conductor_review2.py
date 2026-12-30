@@ -444,3 +444,28 @@ def test_the_rules_read_your_goal_and_only_the_planner_reads_the_briefing():
     task, gate, planner = seen[0]
     assert task == gate.request == "find when it rains"
     assert planner.startswith("find when it rains\n\n(") and len(planner) > 100
+
+
+def test_a_page_that_looks_done_never_ends_a_task_before_its_answer(monkeypatch):
+    from freefall.brain import Brain, BrainConfig
+    from freefall.conductor.scheduler import FleetBrain
+
+    async def looks_done(self):
+        return 0.9
+
+    monkeypatch.setattr(Brain, "_early_done", looks_done)
+    b = FleetBrain.__new__(FleetBrain)
+    b.cfg, b.surface = BrainConfig(), None
+    b.owes_answer = True
+    assert run(b._early_done()) < b.cfg.early_done_threshold
+    b.owes_answer = False  # a question sent to a chat: the page's reply is the result
+    assert run(b._early_done()) == 0.9
+
+
+@pytest.mark.parametrize("text", ["stop", "Stop.", "stop everything"])
+def test_a_typed_stop_stops_like_a_spoken_one(text):
+    c, _surfaces = make({"a": 'done "x"\n'})
+    c.add(spec("a"))
+    act = plan(text, c.tasks, [], spoken=False)
+    assert act.kind == "stop" and act.stop == ["a"] and act.everything
+    assert plan("stop at the first result", c.tasks, [], spoken=False).kind != "stop"  # words for a task
